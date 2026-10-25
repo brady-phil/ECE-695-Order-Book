@@ -1,0 +1,15 @@
+hardware/soc/
+*.jou
+*.log
+*.str
+.Xil/
+data/*.gz
+data/*.zst
+
+software/*
+!software/orderbook/
+software/orderbook/*
+!software/orderbook/src
+
+compile_commands.json
+.clangd
