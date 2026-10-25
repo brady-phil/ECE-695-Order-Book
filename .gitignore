@@ -13,3 +13,6 @@ software/orderbook/*
 
 compile_commands.json
 .clangd
+
+*.gz
+*.bin
