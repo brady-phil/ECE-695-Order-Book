@@ -3,12 +3,12 @@
 * SPDX-License-Identifier: MIT
 ******************************************************************************/
 
-_STACK_SIZE = DEFINED(_STACK_SIZE) ? _STACK_SIZE : 0x400;
-_HEAP_SIZE = DEFINED(_HEAP_SIZE) ? _HEAP_SIZE : 0x400;
+_STACK_SIZE = DEFINED(_STACK_SIZE) ? _STACK_SIZE : 0x100000;
+_HEAP_SIZE = DEFINED(_HEAP_SIZE) ? _HEAP_SIZE : 0x1000000;
 
 MEMORY
 {
-	mig_0 : ORIGIN = 0x80000000, LENGTH = 0x8000000
+	mig_0 : ORIGIN = 0x80000000, LENGTH = 0x4000000
 	lmb_bram_0 : ORIGIN = 0x50, LENGTH = 0x3fb0
 }
 
