@@ -1,6 +1,6 @@
 # pricer_float matches the MicroBlaze (single precision); pricer_double is the PC reference.
 SRC = main.cpp american.cpp binomialOptions_gold.cpp
-CHAIN_DIR = ../software/orderbook/src
+CHAIN_DIR = ../software/pricer/src
 CXXFLAGS = -O2 -Wall -I$(CHAIN_DIR)
 
 all: pricer_float pricer_double

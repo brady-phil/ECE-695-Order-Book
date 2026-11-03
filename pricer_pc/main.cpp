@@ -1,5 +1,5 @@
 // PC test of the pricer on the IVV chain from chain.h.
-// Usage: ./pricer [steps]   (default 800, the steps used for CHAIN_REF_OPT)
+// Usage: ./pricer [steps]   (default 800; CHAIN_REF_OPT is from a 4096-step double tree)
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

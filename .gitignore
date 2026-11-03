@@ -13,3 +13,12 @@ software/orderbook/*
 
 compile_commands.json
 .clangd
+!software/pricer/
+software/pricer/*
+!software/pricer/src
+
+secrets.env
+*.dbn.zst
+__pycache__/
+pricer_pc/pricer_float
+pricer_pc/pricer_double
