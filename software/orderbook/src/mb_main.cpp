@@ -22,7 +22,9 @@
 
 #include "replay.h"
 #include "xil_cache.h"
-#include "xiltimer.h"
+#include "xparameters.h"
+#include "xstatus.h"
+#include "xtmrctr.h"
 
 static constexpr uintptr_t CTRL_ADDR = 0x817F0000u;
 static constexpr uintptr_t ITCH_BASE = 0x81800000u;
@@ -53,15 +55,27 @@ static constexpr uint32_t LOG_CAPACITY =
     (LOG_BYTES - sizeof(log_header)) / sizeof(bbo_record);
 
 /* ---- timing ---------------------------------------------------------------
- * xiltimer (AXI Timer) counts at COUNTS_PER_SECOND. Only differences of the
- * low 32 bits are used, accumulated into 64 bits at every progress callback
- * (every 65,536 messages), so this is correct whether the BSP's XTime is a
- * 32-bit counter that wraps (~43 s at 100 MHz) or a 64-bit one. */
+ * AXI Timer counter 0, set up the same way as the pricer
+ * (software/pricer/src/main.c): free-running 32-bit up-counter on the 100 MHz
+ * system clock (clk_wiz_0/clk_out1 in hardware/bd/system.tcl). It wraps every
+ * ~43 s, so differences are taken modulo 2^32 and accumulated into 64 bits at
+ * every progress callback (every 65,536 messages, far less than 43 s). */
+#define TIMER_ID XPAR_XTMRCTR_0_BASEADDR /* AXI Timer base address (0x41c00000) */
+static constexpr uint64_t TIMER_HZ = 100000000ULL;
+static XTmrCtr timer;
+
+static bool timer_init(void)
+{
+  if (XTmrCtr_Initialize(&timer, TIMER_ID) != XST_SUCCESS) return false;
+  XTmrCtr_SetOptions(&timer, 0, XTC_AUTO_RELOAD_OPTION);
+  XTmrCtr_Reset(&timer, 0);
+  XTmrCtr_Start(&timer, 0);
+  return true;
+}
+
 static inline uint32_t timer_now32(void)
 {
-  XTime t;
-  XTime_GetTime(&t);
-  return uint32_t(t);
+  return uint32_t(XTmrCtr_GetValue(&timer, 0));
 }
 
 struct board_sink {
@@ -125,6 +139,11 @@ int main(void)
   printf("ITCH image: %lu bytes at 0x%08lx\r\n", (unsigned long)ctrl->length,
          (unsigned long)ITCH_BASE);
 
+  if (!timer_init()) {
+    printf("AXI Timer init failed\r\n");
+    return 1;
+  }
+
   board_sink sink = {(log_header *)LOG_BASE,
                      (bbo_record *)(LOG_BASE + sizeof(log_header)), 0, 0, 0};
 
@@ -160,13 +179,13 @@ int main(void)
          (unsigned long)order_book::s_levels.m_allocated.size());
 
   print_u64("timer counts     : ", sink.elapsed);
-  print_u64("timer Hz         : ", uint64_t(COUNTS_PER_SECOND));
+  print_u64("timer Hz         : ", TIMER_HZ);
   if (r.book_msgs) {
     // ns per book message, with two decimals, in integer math. Divide by the
     // message count first so nothing overflows 64 bits.
     uint64_t const counts_x100 = sink.elapsed * 100u / r.book_msgs;
     uint64_t const cns =
-        counts_x100 * 1000000000ULL / uint64_t(COUNTS_PER_SECOND);  // ns*100
+        counts_x100 * 1000000000ULL / TIMER_HZ;  // ns*100
     printf("time per message : %lu.%02lu ns\r\n",
            (unsigned long)(cns / 100), (unsigned long)(cns % 100));
   }
