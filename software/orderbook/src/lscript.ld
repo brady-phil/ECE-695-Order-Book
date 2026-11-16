@@ -3,8 +3,9 @@
 * SPDX-License-Identifier: MIT
 ******************************************************************************/
 
-_STACK_SIZE = DEFINED(_STACK_SIZE) ? _STACK_SIZE : 0x400;
-_HEAP_SIZE = DEFINED(_HEAP_SIZE) ? _HEAP_SIZE : 0x400;
+/* ITCH replay: order-book heap and a stack big enough for newlib printf. */
+_STACK_SIZE = DEFINED(_STACK_SIZE) ? _STACK_SIZE : 0x10000;   /* 64 KB */
+_HEAP_SIZE = DEFINED(_HEAP_SIZE) ? _HEAP_SIZE : 0x800000;     /* 8 MB */
 
 MEMORY
 {
@@ -87,6 +88,11 @@ SECTIONS
    *(.rodata.*)
    *(.gnu.linkonce.r.*)
    __rodata_end = .;
+
+/* mb_main.cpp keeps its control block at 0x817F0000 and the ITCH image at
+ * 0x81800000 (loaded over JTAG by run_replay.tcl). The program must not grow
+ * into them. */
+ASSERT(_end <= 0x817F0000, "program + heap + stack overlap the ITCH control block / image in DDR3")
 } > mig_0
 
 .sdata2 : {

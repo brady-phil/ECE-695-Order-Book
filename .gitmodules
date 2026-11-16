@@ -1,0 +1,3 @@
+[submodule "software/orderbook/src/itch-order-book"]
+	path = software/orderbook/src/itch-order-book
+	url = git@github.com:khoipkv/itch-order-book.git
