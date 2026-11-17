@@ -1,3 +1,5 @@
+`timescale 1ns / 1ps
+
 module price_window #(
     parameter S = 8, // tracked stocks (2 or more)
     parameter W = 1024, // levels per stock and side
