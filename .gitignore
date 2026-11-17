@@ -25,3 +25,6 @@ secrets.env
 __pycache__/
 pricer_pc/pricer_float
 pricer_pc/pricer_double
+
+*.gz
+*.bin
