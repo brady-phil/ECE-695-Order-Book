@@ -13,6 +13,9 @@ software/orderbook/*
 
 compile_commands.json
 .clangd
+
+*.gz
+*.bin
 !software/pricer/
 software/pricer/*
 !software/pricer/src
