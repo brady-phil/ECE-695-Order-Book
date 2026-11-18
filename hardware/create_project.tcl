@@ -61,7 +61,7 @@ proc checkRequiredFiles { origin_dir} {
   return $status
 }
 # Set the reference directory for source file relative paths (by default the value is script directory path)
-set origin_dir "/home/ecegrid/a/695r18/ece695r/project"
+set origin_dir [file normalize "[file dirname [file normalize [info script]]]/.."]
 
 # Use origin directory path location variable, if specified in the tcl shell
 if { [info exists ::origin_dir_loc] } {
@@ -139,7 +139,7 @@ if { $validate_required } {
 }
 
 # Create project
-create_project ${_xil_proj_name_} ./${_xil_proj_name_} -part xc7s50csga324-1
+create_project ${_xil_proj_name_} "${origin_dir}/hardware/${_xil_proj_name_}" -part xc7s50csga324-1
 
 # Set the directory path for the new project
 set proj_dir [get_property directory [current_project]]
@@ -182,24 +182,6 @@ set files [list \
  [file normalize "${origin_dir}/hardware/axi_reg_array.v"] \
 ]
 add_files -norecurse -fileset $obj $files
-
-# Import local files from the original project
-set files [list \
- [file normalize "${origin_dir}/hardware/soc/soc.srcs/sources_1/bd/system/ip/system_mig_7series_0_0/mig_a.prj"]\
-]
-set imported_files ""
-foreach f $files {
-  lappend imported_files [import_files -fileset sources_1 $f]
-}
-
-# Set 'sources_1' fileset file properties for remote files
-# None
-
-# Set 'sources_1' fileset file properties for local files
-set file "system_mig_7series_0_0/mig_a.prj"
-set file_obj [get_files -of_objects [get_filesets sources_1] [list "*$file"]]
-set_property -name "scoped_to_cells" -value "system_mig_7series_0_0" -objects $file_obj
-
 
 # Set 'sources_1' fileset properties
 set obj [get_filesets sources_1]
@@ -253,7 +235,6 @@ set_property -name "xsim.simulate.runtime" -value "all" -objects $obj
 
 # Set 'utils_1' fileset object
 set obj [get_filesets utils_1]
-# Empty (no sources present)
 
 # Set 'utils_1' fileset properties
 set obj [get_filesets utils_1]
@@ -261,7 +242,7 @@ set obj [get_filesets utils_1]
 
 # Adding sources referenced in BDs, if not already added
 if { [get_files [list axi_reg_array.v]] == "" } {
-  import_files -quiet -fileset sources_1 /home/ecegrid/a/695r18/ece695r/project/hardware/axi_reg_array.v
+  import_files -quiet -fileset sources_1 [file normalize "${origin_dir}/hardware/axi_reg_array.v"]
 }
 
 
