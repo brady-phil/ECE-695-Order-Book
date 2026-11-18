@@ -89,10 +89,6 @@ SECTIONS
    *(.gnu.linkonce.r.*)
    __rodata_end = .;
 
-/* mb_main.cpp keeps its control block at 0x817F0000 and the ITCH image at
- * 0x81800000 (loaded over JTAG by run_replay.tcl). The program must not grow
- * into them. */
-ASSERT(_end <= 0x817F0000, "program + heap + stack overlap the ITCH control block / image in DDR3")
 } > mig_0
 
 .sdata2 : {
@@ -215,4 +211,9 @@ _SDA2_BASE_ = __sdata2_start + ((__sbss2_end - __sdata2_start) / 2 );
 } > mig_0
 
 _end = .;
+
+/* mb_main.cpp keeps its control block at 0x817F0000 and the ITCH image at
+ * 0x81800000 (loaded over JTAG by run_replay.tcl). The program must not grow
+ * into them. */
+_itch_overlap_check = ASSERT(0x817F0000 >= _end, "program + heap + stack overlap the ITCH control block / image in DDR3");
 }
