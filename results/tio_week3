@@ -1,0 +1,24 @@
+[20:29:29.487] tio 3.9
+[20:29:29.487] Press ctrl-t q to quit
+[20:29:29.488] Connected to /dev/serial/by-id/usb-Xilinx_JTAG+Serial_88740424017A-if01-port0
+
+=== ITCH order-book replay (MicroBlaze, software book) ===
+No ITCH image: control block at 0x817f0000 is magic=0x00000000 length=0.
+Load one with run_replay.tcl before starting.
+
+=== ITCH order-book replay (MicroBlaze, software book) ===
+ITCH image: 94035277 bytes at 0x81800000
+  ... 1 M book messages
+    ... 2 M book messages
+    status           : OK
+    messages         : 2898795 (book 2898786)
+    BBO changes      : 182118 (182118 stored in log)
+    BBO hash (FNV64) : 002385d3bb38cbe9
+    peak live orders : 358066 / 524288 slots
+    price levels used: 42412
+    timer counts     : 21226943691
+    timer Hz         : 100000000
+    time per message : 73227.00 ns
+    log              : 0x87800000 (4370864 bytes incl. 32-byte header)
+=== done ===
+
