@@ -5,7 +5,7 @@
 `endif
 
 module price_window_real_tb;
-    localparam S = 8, W = 1024, TB = 24;
+    localparam S = 2, W = 1024, TB = 24;
     localparam SB = $clog2(S);
 
     reg clk = 0, aresetn = 0;

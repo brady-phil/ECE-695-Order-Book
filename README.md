@@ -27,8 +27,8 @@
 
 | Name | Default | Meaning |
 |---|---|---|
-| `S` | 8 | Number of tracked stocks |
-| `SB` | 3 | Bits for a stock index, `$clog2(S)` |
+| `S` | 2 | Number of tracked stocks (IVV and SPY) |
+| `SB` | 1 | Bits for a stock index, `$clog2(S)` |
 | `W` | 1024 | Price levels per stock and side, in ticks |
 | `WB` | 10 | Bits for a window index, `$clog2(W)` |
 | `TB` | 24 | Bits for a price in ticks (one tick = $0.01, so up to $167,772.15) |
