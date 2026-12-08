@@ -39,7 +39,8 @@ module price_window #(
     input wire [TB-1:0] cfg_base_tick,
 
     // status
-    output reg err_negative
+    output reg err_negative,
+    output wire idle
 );
 
     localparam DEPTH = 2 * S * W;
@@ -149,7 +150,7 @@ module price_window #(
     wire in_window = !rel[TB] && (rel < W); // base <= tick < base + W
 
     assign upd_ready = (state == ST_RUN) && (!a_valid || a_adv);
-
+    assign idle = (state == ST_RUN) && !a_valid && !b_valid && (f_count == 0);
 
     // memory ports
     reg [AB-1:0] clr_addr;
