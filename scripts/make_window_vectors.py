@@ -50,15 +50,12 @@ def first_prices(path):
 
 
 def level_updates(path):
-    """Yield (seq, timestamp, locate, side, price, delta) for every level change.
-    """
+    """Yield (seq, timestamp, locate, side, price, delta) for every level change."""
     orders = {} # order ref -> [locate, side, price, shares]
-    seq = 0
-    for m in read_messages(path):
+    for seq, m in enumerate(read_messages(path)):
         t = m[:1]
         if t not in (b"A", b"F", b"E", b"C", b"X", b"D", b"U"):
             continue
-        seq += 1
         ts = int.from_bytes(m[5:11], "big")
         ref = struct.unpack(">Q", m[11:19])[0]
         if t in (b"A", b"F"):
