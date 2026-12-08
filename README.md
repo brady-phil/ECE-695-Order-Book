@@ -32,6 +32,8 @@
 | `W` | 1024 | Price levels per stock and side, in ticks |
 | `WB` | 10 | Bits for a window index, `$clog2(W)` |
 | `TB` | 24 | Bits for a price in ticks (one tick = $0.01, so up to $167,772.15) |
+| `SETS` | 1024 | Order table sets (a power of two) |
+| `WAYS` | 8 | Orders per set; the table holds `SETS * WAYS` |
 
 ## 2. [A] Message input: MicroBlaze to parser
 
@@ -109,37 +111,50 @@ How the order table produces updates:
 
 | Message | Updates sent |
 |---|---|
-| Add | one, `+shares` at the order's price |
-| Execute, cancel | one, `-shares` at the order's price |
+| Add | `+shares` at the order's price, after `-remaining` of any evicted order |
+| Execute, cancel | one, `-shares` at the order's price; the order is freed at 0 shares |
 | Delete | one, `-remaining` at the order's price |
-| Replace | two, back to back with the same `seq`: `-remaining` at the old price, then `+new shares` at the new price |
+| Replace | `-remaining` at the old price, then as for an add, with the same `seq` |
 
-Any order the table cannot place (table full, reference not found, sub-tick price) goes
-to the output as an order hand-back (section 5) instead, and no level update is sent.
+Each reference maps to one set of `WAYS` orders. An add to a full set evicts the set's
+least recently used order: `-remaining` to the window, and an eviction record (type 4) to
+software, which keeps that order from then on. Over the replay hour, a 1024 × 8 table
+evicts 3.2% of records and hands back 0.8%; without eviction, 97% would come back.
+
+A record the table can't apply (a sub-tick price, or a reference it doesn't hold) goes out
+as an order hand-back (type 3), with no level update.
 
 ## 5. [D] Output records: accelerator to MicroBlaze
 
-The window's best-price events and both kinds of hand-back are merged into one output
-stream, in sequence order, so software reads a single queue. Each record is four 32-bit
-words.
+The window's best-price events, both kinds of hand-back, and the order table's
+evictions are merged into one output stream, in sequence order, so software reads a
+single queue. Each record is four 32-bit words.
 
 | Word | Bits | Field |
 |---|---|---|
-| 0 | [31:28] | `type`: 1 best-price change, 2 window hand-back, 3 order hand-back |
+| 0 | [31:28] | `type`: 1 best-price change, 2 window hand-back, 3 order hand-back, 4 eviction |
 | 0 | [27:24] | `flags` (see below) |
-| 0 | [23:0] | `tick`: the new best price (type 1) or the update's price (type 2) |
+| 0 | [23:0] | `tick`: the new best price (type 1), the update's price (type 2), or the evicted order's price (type 4) |
 | 1 | [31:24] | `stock` index |
 | 1 | [0] | `side`: 0 bid, 1 ask |
-| 2 | [31:0] | type 1: total shares at the new best. Type 2: the update's `delta`. Type 3: unused. |
-| 3 | [31:0] | `seq` of the message that caused the record |
+| 2 | [31:0] | type 1: total shares at the new best. Type 2: the update's `delta`. Type 3: unused. Type 4: remaining shares. |
+| 3 | [31:0] | `seq` of the message that caused the record. Type 4: the order's reference (the merge sorts it by `hb_seq`). |
 
 | Flag bit | Meaning (type 1) |
 |---|---|
 | 24 | `price_changed`: the best price moved. Software reprices only when this is set for IVV. |
 | 25 | `side_empty`: no levels left on this side inside the window |
 
+| Flag bit | Meaning (type 3) |
+|---|---|
+| 24 | `replace_new`: the table already removed the old order; software adds only the new one, on side `side`. |
+
 For a hand-back, software re-reads message `seq` from the replay buffer in DDR3 and
-applies it to its own software book, so hand-back records need no more fields.
+applies it to its own software book. A `replace_new` hand-back also needs `side`, since a
+replace message has none. An eviction record carries the whole order for software to add.
+
+The order table's port to the merge: `hb_valid`, `hb_ready`, `hb_type`, `hb_flags`,
+`hb_seq`, `hb_stock`, `hb_side`, `hb_tick`, `hb_shares`, `hb_ref` (64 bits).
 
 Window behavior:
 - A best-price record (type 1) is sent when the best tick or the total size at the best

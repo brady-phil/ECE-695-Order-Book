@@ -28,6 +28,7 @@
 # 3. The following remote source files that were added to the original project:-
 #
 #    "/home/ecegrid/a/695r18/ece695r/project/hardware/axi_reg_array.v"
+#    "/home/ecegrid/a/695r18/ece695r/project/hardware/order_table.v"
 #    "/home/ecegrid/a/695r18/ece695r/project/hardware/Urbana.xdc"
 #    "/home/ecegrid/a/695r18/ece695r/project/hardware/axi_reg_array_tb.v"
 #
@@ -48,6 +49,7 @@ proc checkRequiredFiles { origin_dir} {
 
   set files [list \
  "[file normalize "$origin_dir/hardware/axi_reg_array.v"]"\
+ "[file normalize "$origin_dir/hardware/order_table.v"]"\
  "[file normalize "$origin_dir/hardware/Urbana.xdc"]"\
  "[file normalize "$origin_dir/hardware/axi_reg_array_tb.v"]"\
   ]
@@ -180,6 +182,7 @@ if {[string equal [get_filesets -quiet sources_1] ""]} {
 set obj [get_filesets sources_1]
 set files [list \
  [file normalize "${origin_dir}/hardware/axi_reg_array.v"] \
+ [file normalize "${origin_dir}/hardware/order_table.v"] \
 ]
 add_files -norecurse -fileset $obj $files
 
