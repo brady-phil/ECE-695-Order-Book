@@ -146,8 +146,9 @@ Window behavior:
   tick changes. Size-only changes have `price_changed` clear.
 - An update whose tick is outside `[base, base + W)` for its stock is sent as a window
   hand-back (type 2) and does not change the window.
-- The window accepts one update per cycle, except when an update hits the same level as
-  one still in flight, where it may stall for a few cycles.
+- The window accepts one update per cycle. It has two pipeline stages. The first stage
+  forwards the level value and adds the delta. The second stage decides the record,
+  writes the level, and updates the best price.
 
 | Signal | Width | Meaning |
 |---|---|---|
