@@ -1,7 +1,7 @@
 `timescale 1ns / 1ps
 
 module order_table #(
-    parameter S = 8,            // Number of tracked stocks
+    parameter S = 2,            // Number of tracked stocks (IVV and SPY)
     parameter SB = $clog2(S),   // Bits for a stock index, $clog2(S)
     
     // Bits for a price in ticks (one tick = $0.01, so up to $167,772.15)
