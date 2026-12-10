@@ -165,7 +165,7 @@ Word offsets from the accelerator's base address.
 
 | Offset | Name | Access | Meaning |
 |---|---|---|---|
-| 0x00 | `CTRL` | R/W | bit 0 enable, bit 1 soft reset (self-clearing), bit 2 parser bypass (software writes parsed records) |
+| 0x00 | `CTRL` | R/W | bit 0 enable, bit 1 soft reset (self clearing), bit 2 reserved, bit 3 `direct`, bit 4 `stream` |
 | 0x04 | `STATUS` | R | bit 0 input FIFO full, bit 1 output FIFO not empty, bit 2 error |
 | 0x08 | `MSG_DATA` | W | Push one message word (no `last`) |
 | 0x0C | `MSG_LAST` | W | Push the last word of a message |
@@ -178,8 +178,22 @@ Word offsets from the accelerator's base address.
 | 0x28 | `CNT_MSGS` | R | Messages accepted |
 | 0x2C | `CNT_UPDATES` | R | Level updates applied |
 | 0x30 | `CNT_EVENTS` | R | Best-price records sent |
-| 0x34 | `CNT_HANDBACK` | R | Hand-back records sent (both kinds) |
-| 0x38–0x3C | | | Reserved for the bypass record words |
+| 0x34 | `CNT_HANDBACK` | R | Hand back and eviction records sent (types 2, 3 and 4) |
+| 0x40 | `UPD_SEQ` | W | Direct mode: `seq` of the next level update |
+| 0x44 | `UPD_KEY` | W | Direct mode: `{side[31], stock[30:24], tick[23:0]}` of the next level update |
+| 0x48 | `UPD_DELTA` | W | Direct mode: signed `delta` |
+
+`CTRL` bits 3 and 4 choose how data reaches the accelerator:
+
+| `CTRL` bit | 0 | 1 |
+|---|---|---|
+| 3 `direct` | ITCH message words for the parser ([A]) | Level updates straight to the window ([C]) (parser and order table in software) |
+| 4 `stream` | Data through the registers above, records from `OUT_DATA` | Data on the MicroBlaze stream link and records back on the stream link too |
+
+On the stream link, a direct level update is a 3-word packet (`seq`, `key`, `delta`, with
+`TLAST` on the delta), and a record is 4 words with `TLAST` on word 3. Configuration
+(`CTRL`, `bases`, `stock map`) always uses AXI4 Lite.
+`hardware/order_book_accel.v` implements this section.
 
 Software start-up sequence:
 1. Write `CTRL` soft reset.
