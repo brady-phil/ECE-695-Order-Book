@@ -21,7 +21,7 @@
 | Reset | `aresetn`, active low, synchronous |
 | Handshake | Every interface is a valid/ready stream. |
 | Order | Every block keeps updates in the order it received them. |
-| Sequence number | The parser numbers every message it accepts (`seq`, 32 bits, starting at 0 after reset). The number travels with the message through every block, so any output can be matched to the message that caused it. |
+| Sequence number | The parser numbers every book message (A F E C X D U) of any stock (`seq`, 32 bits, starting at 0 after reset). The software golden log's `msg_idx` is `seq + 1`. The number travels with the message through every block, so any output can be matched to the message that caused it. |
 
 ### Parameters
 
@@ -32,6 +32,8 @@
 | `W` | 1024 | Price levels per stock and side, in ticks |
 | `WB` | 10 | Bits for a window index, `$clog2(W)` |
 | `TB` | 24 | Bits for a price in ticks (one tick = $0.01, so up to $167,772.15) |
+| `SETS` | 1024 | Order table sets (a power of two) |
+| `WAYS` | 8 | Orders per set; the table holds `SETS * WAYS` |
 
 ## 2. [A] Message input: MicroBlaze to parser
 
@@ -66,8 +68,8 @@ Offsets are in bytes from the start of the message (byte 0 is the type).
 | `U` | Order replace | 35 | locate @1, original ref @11, new ref @19, shares @27, price @31 |
 
 The parser accepts and drops every other message type, and it drops any message whose
-stock locate is not in the stock map (section 6). For `C`, the book changes at the
-order's resting price, not at the execution price.
+stock locate is not in the stock map (section 6). A dropped book message still uses up
+its `seq`. For `C`, the book changes at the order's resting price, not at the execution price.
 
 ## 3. [B] Parsed record: parser to order table
 
@@ -109,37 +111,54 @@ How the order table produces updates:
 
 | Message | Updates sent |
 |---|---|
-| Add | one, `+shares` at the order's price |
-| Execute, cancel | one, `-shares` at the order's price |
+| Add | `+shares` at the order's price, after `-remaining` of any evicted order |
+| Execute, cancel | one, `-shares` at the order's price; the order is freed at 0 shares |
 | Delete | one, `-remaining` at the order's price |
-| Replace | two, back to back with the same `seq`: `-remaining` at the old price, then `+new shares` at the new price |
+| Replace | `-remaining` at the old price, then as for an add, with the same `seq` |
 
-Any order the table cannot place (table full, reference not found, sub-tick price) goes
-to the output as an order hand-back (section 5) instead, and no level update is sent.
+Each reference maps to one set of `WAYS` orders. An add to a full set evicts the set's
+least recently used order: `-remaining` to the window, and an eviction record (type 4) to
+software, which keeps that order from then on. On the IVV and SPY replay (9:30 to 10:00,
+with the pre-market snapshot), a 1024 × 8 table evicts 0.009% of records and hands back
+0.004%; without eviction, 7.5% would come back.
+
+A record the table can't apply (a sub-tick price, or a reference it doesn't hold) goes out
+as an order hand-back (type 3), with no level update.
 
 ## 5. [D] Output records: accelerator to MicroBlaze
 
-The window's best-price events and both kinds of hand-back are merged into one output
-stream, in sequence order, so software reads a single queue. Each record is four 32-bit
-words.
+The window's best-price events, both kinds of hand-back, and the order table's
+evictions are merged into one output stream, in sequence order, so software reads a
+single queue. Each record is four 32-bit words, except an eviction (type 4), which is six.
+Software reads word 0 first to learn the type.
 
 | Word | Bits | Field |
 |---|---|---|
-| 0 | [31:28] | `type`: 1 best-price change, 2 window hand-back, 3 order hand-back |
+| 0 | [31:28] | `type`: 1 best-price change, 2 window hand-back, 3 order hand-back, 4 eviction |
 | 0 | [27:24] | `flags` (see below) |
-| 0 | [23:0] | `tick`: the new best price (type 1) or the update's price (type 2) |
+| 0 | [23:0] | `tick`: the new best price (type 1), the update's price (type 2), or the evicted order's price (type 4) |
 | 1 | [31:24] | `stock` index |
 | 1 | [0] | `side`: 0 bid, 1 ask |
-| 2 | [31:0] | type 1: total shares at the new best. Type 2: the update's `delta`. Type 3: unused. |
+| 2 | [31:0] | type 1: total shares at the new best. Type 2: the update's `delta`. Type 3: unused. Type 4: remaining shares. |
 | 3 | [31:0] | `seq` of the message that caused the record |
+| 4 | [31:0] | Type 4 only: the order's reference, `ref[63:32]` |
+| 5 | [31:0] | Type 4 only: `ref[31:0]` |
 
 | Flag bit | Meaning (type 1) |
 |---|---|
 | 24 | `price_changed`: the best price moved. Software reprices only when this is set for IVV. |
 | 25 | `side_empty`: no levels left on this side inside the window |
 
+| Flag bit | Meaning (type 3) |
+|---|---|
+| 24 | `replace_new`: the table already removed the old order; software adds only the new one, on side `side`. |
+
 For a hand-back, software re-reads message `seq` from the replay buffer in DDR3 and
-applies it to its own software book, so hand-back records need no more fields.
+applies it to its own software book. A `replace_new` hand-back also needs `side`, since a
+replace message has none. An eviction record carries the whole order for software to add.
+
+The order table's port to the merge: `hb_valid`, `hb_ready`, `hb_type`, `hb_flags`,
+`hb_seq`, `hb_stock`, `hb_side`, `hb_tick`, `hb_shares`, `hb_ref` (64 bits).
 
 Window behavior:
 - A best-price record (type 1) is sent when the best tick or the total size at the best
@@ -154,7 +173,7 @@ Window behavior:
 |---|---|---|
 | `out_valid`, `out_ready` | 1, 1 | Handshake |
 | `out_data` | 32 | One record word |
-| `out_last` | 1 | High on word 3 |
+| `out_last` | 1 | High on the last word: word 3, or word 5 for type 4 |
 
 In the AXI4-Lite version, software reads records through `OUT_STATUS` and `OUT_DATA`.
 In the AXI4-Stream version, this port maps onto the stream link back to MicroBlaze.
@@ -193,8 +212,13 @@ Word offsets from the accelerator's base address.
 On the stream link, a direct level update is a 3-word packet (`seq`, `key`, `delta`, with
 `TLAST` on the delta), and a record is 4 words with `TLAST` on word 3. Configuration
 (`CTRL`, `bases`, `stock map`) always uses AXI4 Lite.
-`hardware/order_book_accel.v` implements this section, and `software/common/order_book_accel.h`
-is its MicroBlaze driver.
+
+The parser's stock map port: `map_write` (a one-cycle pulse on a `MAP_CTRL` write),
+`map_index` and `map_locate` (from `MAP_ADDR`), and `map_enable` (`MAP_CTRL` bit 0).
+The wrapper counts `CNT_MSGS` itself, one per message whose last word the parser takes.
+The parser's `msg_count` output is not connected.
+`hardware/order_book_accel.v` implements this section, `hardware/order_book_top.v` joins it
+to the parser and order table, and `software/common/order_book_accel.h` is its MicroBlaze driver.
 
 Software start-up sequence:
 1. Write `CTRL` soft reset.
