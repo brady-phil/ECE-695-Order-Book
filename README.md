@@ -193,7 +193,8 @@ Word offsets from the accelerator's base address.
 On the stream link, a direct level update is a 3-word packet (`seq`, `key`, `delta`, with
 `TLAST` on the delta), and a record is 4 words with `TLAST` on word 3. Configuration
 (`CTRL`, `bases`, `stock map`) always uses AXI4 Lite.
-`hardware/order_book_accel.v` implements this section.
+`hardware/order_book_accel.v` implements this section, and `software/common/order_book_accel.h`
+is its MicroBlaze driver.
 
 Software start-up sequence:
 1. Write `CTRL` soft reset.
