@@ -50,8 +50,8 @@ with zeros.
 | `msg_last` | 1 | High on the last word of a message |
 
 In the AXI4-Lite version, writes to the `MSG_DATA` and `MSG_LAST` registers (section 6)
-drive this port through a small FIFO. In the AXI4-Stream version, it maps directly onto
-the stream link (`TDATA`, `TLAST`, `TVALID`, `TREADY`).
+drive this port through a small FIFO. In the AXI4-Stream version, the stream link
+(`TDATA`, `TLAST`, `TVALID`, `TREADY`) feeds the same FIFO.
 
 ### Messages the parser handles
 
@@ -129,8 +129,7 @@ as an order hand-back (type 3), with no level update.
 
 The window's best-price events, both kinds of hand-back, and the order table's
 evictions are merged into one output stream, in sequence order, so software reads a
-single queue. Each record is four 32-bit words, except an eviction (type 4), which is six.
-Software reads word 0 first to learn the type.
+single queue. Every record is four 32-bit words. Software reads word 0 first to learn the type.
 
 | Word | Bits | Field |
 |---|---|---|
@@ -138,11 +137,10 @@ Software reads word 0 first to learn the type.
 | 0 | [27:24] | `flags` (see below) |
 | 0 | [23:0] | `tick`: the new best price (type 1), the update's price (type 2), or the evicted order's price (type 4) |
 | 1 | [31:24] | `stock` index |
+| 1 | [23:1] | Type 4 only: `ref[54:32]`. Zero for the other types. |
 | 1 | [0] | `side`: 0 bid, 1 ask |
 | 2 | [31:0] | type 1: total shares at the new best. Type 2: the update's `delta`. Type 3: unused. Type 4: remaining shares. |
-| 3 | [31:0] | `seq` of the message that caused the record |
-| 4 | [31:0] | Type 4 only: the order's reference, `ref[63:32]` |
-| 5 | [31:0] | Type 4 only: `ref[31:0]` |
+| 3 | [31:0] | Types 1 to 3: `seq` of the message that caused the record. Type 4: `ref[31:0]`. |
 
 | Flag bit | Meaning (type 1) |
 |---|---|
@@ -155,7 +153,9 @@ Software reads word 0 first to learn the type.
 
 For a hand-back, software re-reads message `seq` from the replay buffer in DDR3 and
 applies it to its own software book. A `replace_new` hand-back also needs `side`, since a
-replace message has none. An eviction record carries the whole order for software to add.
+replace message has none. An eviction record carries the whole order for software to add,
+inculduding the stock, side, tick, remaining shares, and the reference in 55 bits
+(`ref[54:0]`). It has no room for `seq`, but it still leaves the merge in `seq` order.
 
 The order table's port to the merge: `hb_valid`, `hb_ready`, `hb_type`, `hb_flags`,
 `hb_seq`, `hb_stock`, `hb_side`, `hb_tick`, `hb_shares`, `hb_ref` (64 bits).
@@ -173,7 +173,7 @@ Window behavior:
 |---|---|---|
 | `out_valid`, `out_ready` | 1, 1 | Handshake |
 | `out_data` | 32 | One record word |
-| `out_last` | 1 | High on the last word: word 3, or word 5 for type 4 |
+| `out_last` | 1 | High on word 3 (the last word of every record) |
 
 In the AXI4-Lite version, software reads records through `OUT_STATUS` and `OUT_DATA`.
 In the AXI4-Stream version, this port maps onto the stream link back to MicroBlaze.
@@ -225,4 +225,4 @@ Software start-up sequence:
 2. For each tracked stock, write its stock map entry. The locate codes come from the
    `R` (stock directory) messages at the start of the ITCH file.
 3. Write each stock's window base, for example its opening price minus `W/2` ticks.
-4. Set `CTRL` enable, then start sending messages.
+4. Set `CTRL` enable, plus `stream` if the stream link is used, then start sending messages.
