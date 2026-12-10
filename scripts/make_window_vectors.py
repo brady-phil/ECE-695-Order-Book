@@ -15,6 +15,7 @@ def parse_args():
     p.add_argument("--S", type=int, default=8, help="tracked stocks (window parameter S)")
     p.add_argument("--W", type=int, default=1024, help="levels per stock and side (window parameter W)")
     p.add_argument("--max-updates", type=int, default=0, help="stop after this many level updates (0 is no limit)")
+    p.add_argument("--open", default="09:30:00", help="market open HH:MM:SS, the window bases and coverage start here")
     return p.parse_args()
 
 
@@ -32,6 +33,12 @@ def read_messages(path):
             yield payload
 
 
+def hms_to_ns(text):
+    """Convert HH:MM:SS to nanoseconds after midnight."""
+    h, m, s = map(int, text.split(":"))
+    return ((h * 60 + m) * 60 + s) * 10**9
+
+
 def first_prices(path):
     """Stock locates in order of their first add, with that add's price."""
     first = {}
@@ -43,38 +50,36 @@ def first_prices(path):
 
 
 def level_updates(path):
-    """Yield (seq, locate, side, price, delta) for every level change.
-    """
+    """Yield (seq, timestamp, locate, side, price, delta) for every level change."""
     orders = {} # order ref -> [locate, side, price, shares]
-    seq = 0
-    for m in read_messages(path):
+    for seq, m in enumerate(read_messages(path)):
         t = m[:1]
         if t not in (b"A", b"F", b"E", b"C", b"X", b"D", b"U"):
             continue
-        seq += 1
+        ts = int.from_bytes(m[5:11], "big")
         ref = struct.unpack(">Q", m[11:19])[0]
         if t in (b"A", b"F"):
             loc = struct.unpack(">H", m[1:3])[0]
             side = 0 if m[19:20] == b"B" else 1
             shares, price = struct.unpack(">I", m[20:24])[0], struct.unpack(">I", m[32:36])[0]
             orders[ref] = [loc, side, price, shares]
-            yield seq, loc, side, price, shares
+            yield seq, ts, loc, side, price, shares
         elif t in (b"E", b"C", b"X") and ref in orders:
             o, n = orders[ref], struct.unpack(">I", m[19:23])[0]
-            yield seq, o[0], o[1], o[2], -n
+            yield seq, ts, o[0], o[1], o[2], -n
             o[3] -= n
             if o[3] <= 0:
                 del orders[ref]
         elif t == b"D" and ref in orders:
             o = orders.pop(ref)
-            yield seq, o[0], o[1], o[2], -o[3]
+            yield seq, ts, o[0], o[1], o[2], -o[3]
         elif t == b"U" and ref in orders:
             o = orders.pop(ref)
             new_ref = struct.unpack(">Q", m[19:27])[0]
             shares, price = struct.unpack(">I", m[27:31])[0], struct.unpack(">I", m[31:35])[0]
-            yield seq, o[0], o[1], o[2], -o[3]
+            yield seq, ts, o[0], o[1], o[2], -o[3]
             orders[new_ref] = [o[0], o[1], price, shares]
-            yield seq, o[0], o[1], price, shares
+            yield seq, ts, o[0], o[1], price, shares
 
 
 class Window:
@@ -166,6 +171,24 @@ def agrees(book, win, st, sd):
     return not in_range or (wb is not None and win.base[st] + wb == true_best)
 
 
+def book_at_open(path, open_ns):
+    """Full book as it stands just before the first update at or after the open."""
+    book = FullBook()
+    for seq, ts, loc, sd, price, delta in level_updates(path):
+        if ts >= open_ns:
+            break
+        if price % 100 == 0:
+            book.apply(loc, sd, price // 100, delta)
+    return book
+
+
+def window_base(book, loc, first_price, W):
+    """The base that centers the window on the midpoint at the open. If a side is empty, it is centered on the first add."""
+    bid, ask = book.best(loc, 0), book.best(loc, 1)
+    center = (bid + ask) // 2 if bid is not None and ask is not None else first_price // 100
+    return center - W // 2
+
+
 def open_outputs(out, bases, S, W):
     """Write the bases file, open the update and expected-record files."""
     out.mkdir(parents=True, exist_ok=True)
@@ -194,7 +217,8 @@ def replay(a, stock, win, fu, fe):
     """Send every tracked update through the model, writing updates and records as it goes."""
     book, n = FullBook(), defaultdict(int)
     stats = {k: defaultdict(int) for k in stock.values()}
-    for seq, loc, sd, price, delta in level_updates(a.replay):
+    open_ns = hms_to_ns(a.open)
+    for seq, ts, loc, sd, price, delta in level_updates(a.replay):
         if loc not in stock or price % 100:
             n["skipped"] += 1 # untracked stock or sub-tick price: not sent
             continue
@@ -213,7 +237,8 @@ def replay(a, stock, win, fu, fe):
             n["exp"] += 1
             n["handback"] += rec[0] == 2
         n["disagree"] += not agrees(book, win, st, sd)
-        note(stats[st], sd, tick, book.best(st, sd), a.W, bool(rec) and rec[0] == 2)
+        if ts >= open_ns:
+            note(stats[st], sd, tick, book.best(st, sd), a.W, bool(rec) and rec[0] == 2)
     return n, stats
 
 
@@ -231,7 +256,8 @@ def main():
     first = first_prices(a.replay)
     locs = list(first)[: a.S]
     stock = {loc: k for k, loc in enumerate(locs)}
-    bases = [first[loc] // 100 - a.W // 2 for loc in locs]
+    book = book_at_open(a.replay, hms_to_ns(a.open))
+    bases = [window_base(book, loc, first[loc], a.W) for loc in locs]
     out = Path(a.out_dir)
     fu, fe = open_outputs(out, bases, a.S, a.W)
     
@@ -241,6 +267,7 @@ def main():
     write_counts(out, a.S, a.W, n["upd"], n["exp"])
     print(f"{n['upd']} level updates, {n['exp']} expected records, {n['skipped']} skipped")
     print(f"hand-backs: {n['handback']}; disagreements with full book: {n['disagree']}")
+    print(f"coverage from {a.open} on (window centered on the midpoint at {a.open}):")
     
     for loc in locs:
         print_stock(stock[loc], loc, bases[stock[loc]], stats[stock[loc]], a.W)

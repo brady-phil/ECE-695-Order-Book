@@ -10,6 +10,7 @@ software/*
 !software/orderbook/
 software/orderbook/*
 !software/orderbook/src
+!software/common/
 
 compile_commands.json
 .clangd

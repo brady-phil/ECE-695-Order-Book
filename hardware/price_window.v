@@ -39,7 +39,8 @@ module price_window #(
     input wire [TB-1:0] cfg_base_tick,
 
     // status
-    output reg err_negative
+    output reg err_negative,
+    output wire idle
 );
 
     localparam DEPTH = 2 * S * W;
@@ -85,31 +86,46 @@ module price_window #(
     assign {win_type, win_flags, win_tick, win_stock, win_side, win_data, win_seq} = fifo[f_rd];
 
 
-    // stage A (update in flight)
+    // stage A: forwarding and add
     reg a_valid, a_inwin, a_first;
     reg [31:0] a_seq, a_delta, a_held;
     reg [SB-1:0] a_stock;
     reg a_side;
     reg [TB-1:0] a_tick;
     reg [WB-1:0] a_idx;
-    wire [SB:0] a_sk = {a_stock, a_side};
     wire [AB-1:0] a_addr = {a_stock, a_side, a_idx};
 
-    // forwarding: the level written last cycle, for a read that collided with it
+    // stage B: decision, level write, and record
+    reg b_valid, b_inwin, b_neg;
+    reg [31:0] b_seq, b_delta, b_old, b_newv;
+    reg [SB-1:0] b_stock;
+    reg b_side;
+    reg [TB-1:0] b_tick;
+    reg [WB-1:0] b_idx;
+    wire [SB:0] b_sk = {b_stock, b_side};
+    wire [AB-1:0] b_addr = {b_stock, b_side, b_idx};
+
+    // forwarding: stage B's pending write, then the level written last cycle, then the memory
     reg fwd_we;
     reg [AB-1:0] fwd_addr;
     reg [31:0] fwd_val;
-    wire [31:0] a_old = !a_first ? a_held : (fwd_we && fwd_addr == a_addr) ? fwd_val : rdata;
+    wire [31:0] a_old = !a_first ? a_held : (b_valid && b_inwin && b_addr == a_addr) ? b_newv :
+                        (fwd_we && fwd_addr == a_addr) ? fwd_val : rdata;
 
     // new level total, clamped at zero
     wire signed [32:0] sum = $signed({1'b0, a_old}) + $signed({a_delta[31], a_delta});
     wire a_neg = sum[32];
     wire [31:0] a_newv = a_neg ? 32'd0 : sum[31:0];
 
-    wire a_better = a_side ? (a_idx < best_idx[a_sk]) : (a_idx > best_idx[a_sk]);
-    wire a_at_best = best_ok[a_sk] && (a_idx == best_idx[a_sk]);
-    wire a_at_edge = a_side ? (a_idx == W - 1) : (a_idx == 0);
-    wire a_go = a_valid && !f_full && state == ST_RUN; // stage A completes
+    wire b_better = b_side ? (b_idx < best_idx[b_sk]) : (b_idx > best_idx[b_sk]);
+    wire b_at_best = best_ok[b_sk] && (b_idx == best_idx[b_sk]);
+    wire b_at_edge = b_side ? (b_idx == W - 1) : (b_idx == 0);
+    wire b_nz = (b_newv != 0);
+
+    wire adv = (state == ST_RUN) && !f_full;
+    wire b_go = b_valid && adv;
+    reg b_starts_scan;
+    wire a_adv = adv && !b_starts_scan;
 
 
     // scan
@@ -122,8 +138,7 @@ module price_window #(
     wire s_chk_edge = s_side ? (s_chk_idx == W - 1) : (s_chk_idx == 0);
     wire s_rd_edge = s_side ? (s_rd_idx == W - 1) : (s_rd_idx == 0);
 
-    // stage A decision outputs
-    reg a_starts_scan;
+    // stage B decision outputs
     reg d_rec, d_set_best, d_clr_best;
     reg [3:0] d_type, d_flags;
     reg [TB-1:0] d_tick;
@@ -134,55 +149,55 @@ module price_window #(
     wire [TB:0] rel = {1'b0, upd_tick} - {1'b0, base[upd_stock]};
     wire in_window = !rel[TB] && (rel < W); // base <= tick < base + W
 
-    assign upd_ready = (state == ST_RUN) && (!a_valid || a_go) && !a_starts_scan;
-
+    assign upd_ready = (state == ST_RUN) && (!a_valid || a_adv);
+    assign idle = (state == ST_RUN) && !a_valid && !b_valid && (f_count == 0);
 
     // memory ports
     reg [AB-1:0] clr_addr;
     assign raddr = (state == ST_SCAN) ? {s_stock, s_side, s_rd_idx} : {upd_stock, upd_side, rel[WB-1:0]};
-    assign we = (state == ST_CLEAR) || (a_go && a_inwin);
-    assign waddr = (state == ST_CLEAR) ? clr_addr : a_addr;
-    assign wdata = (state == ST_CLEAR) ? 32'd0 : a_newv;
+    assign we = (state == ST_CLEAR) || (b_go && b_inwin);
+    assign waddr = (state == ST_CLEAR) ? clr_addr : b_addr;
+    assign wdata = (state == ST_CLEAR) ? 32'd0 : b_newv;
 
 
     // scan result: the level checked this cycle is the next best, or the scan hit the edge
     wire scan_found = (state == ST_SCAN) && s_chk_valid && (rdata != 0);
     wire scan_empty = (state == ST_SCAN) && s_chk_valid && (rdata == 0) && s_chk_edge;
 
-    // record pushed into the FIFO this cycle, from stage A or from the scan
-    assign f_push = (a_go && d_rec) || scan_found || scan_empty;
+    // record pushed into the FIFO this cycle, from stage B or from the scan
+    assign f_push = (b_go && d_rec) || scan_found || scan_empty;
     assign f_in = scan_found ? {T_BEST, F_PRICE, base[s_stock] + s_chk_idx, s_stock, s_side, rdata, s_seq} :
                   scan_empty ? {T_BEST, F_PRICE | F_EMPTY, base[s_stock] + s_chk_idx, s_stock, s_side, 32'd0, s_seq} :
-                               {d_type, d_flags, d_tick, a_stock, a_side, d_data, a_seq};
+                               {d_type, d_flags, d_tick, b_stock, b_side, d_data, b_seq};
 
-    // stage A decision (what stage A update does to the best price)
+    // stage B decision (what the stage B update does to the best price)
     always @(*) begin
-        a_starts_scan = 1'b0;
+        b_starts_scan = 1'b0;
         d_rec = 1'b0;
         d_set_best = 1'b0;
         d_clr_best = 1'b0;
         d_type = T_BEST;
         d_flags = 4'd0;
-        d_tick = a_tick;
-        d_data = a_newv;
-        if (a_valid && !a_inwin) begin // outside the window
+        d_tick = b_tick;
+        d_data = b_newv;
+        if (b_valid && !b_inwin) begin // outside the window
             d_rec = 1'b1;
             d_type = T_HANDBACK;
-            d_data = a_delta;
-        end else if (a_valid) begin
-            if (a_newv != 0 && (!best_ok[a_sk] || a_better)) begin
+            d_data = b_delta;
+        end else if (b_valid) begin
+            if (b_nz && (!best_ok[b_sk] || b_better)) begin
                 d_rec = 1'b1;
                 d_set_best = 1'b1;
                 d_flags = F_PRICE; // new best price
-            end else if (a_at_best && a_newv != 0) begin
-                d_rec = (a_newv != a_old); // size at best changed
-            end else if (a_at_best && a_at_edge) begin
+            end else if (b_at_best && b_nz) begin
+                d_rec = (b_newv != b_old); // size at best changed
+            end else if (b_at_best && b_at_edge) begin
                 d_rec = 1'b1;
                 d_clr_best = 1'b1; // emptied at the edge
                 d_flags = F_PRICE | F_EMPTY;
                 d_data = 32'd0;
-            end else if (a_at_best) begin
-                a_starts_scan = a_go; // emptied, find next best
+            end else if (b_at_best) begin
+                b_starts_scan = b_go; // emptied, find next best
             end
         end
     end
@@ -194,6 +209,7 @@ module price_window #(
             state <= ST_CLEAR;
             clr_addr <= 0;
             a_valid <= 1'b0;
+            b_valid <= 1'b0;
             fwd_we <= 1'b0;
             f_rd <= 0;
             f_wr <= 0;
@@ -220,42 +236,40 @@ module price_window #(
             end
 
             ST_RUN: begin
-                // stage A: hold the level value while stalled
-                if (a_valid && !a_go) begin
-                    a_held <= a_old;
-                    a_first <= 1'b0;
-                end
-                if (a_go) begin
-                    if (a_inwin && a_neg) err_negative <= 1'b1;
+                // stage B: apply the decision
+                if (b_go) begin
+                    if (b_inwin && b_neg) err_negative <= 1'b1;
                     if (d_set_best) begin
-                        best_ok[a_sk] <= 1'b1;
-                        best_idx[a_sk] <= a_idx;
+                        best_ok[b_sk] <= 1'b1;
+                        best_idx[b_sk] <= b_idx;
                     end
-                    if (d_clr_best) best_ok[a_sk] <= 1'b0;
-                    if (a_starts_scan) begin
+                    if (d_clr_best) best_ok[b_sk] <= 1'b0;
+                    if (b_starts_scan) begin
                         state <= ST_SCAN;
-                        s_stock <= a_stock;
-                        s_side <= a_side;
-                        s_seq <= a_seq;
-                        s_rd_idx <= a_side ? a_idx + 1'b1 : a_idx - 1'b1;
+                        s_stock <= b_stock;
+                        s_side <= b_side;
+                        s_seq <= b_seq;
+                        s_rd_idx <= b_side ? b_idx + 1'b1 : b_idx - 1'b1;
                         s_chk_valid <= 1'b0;
                         s_rd_done <= 1'b0;
                     end
                 end
-                
-                // accept the next update into stage A
-                if (upd_valid && upd_ready) begin
-                    a_valid <= 1'b1;
-                    a_first <= 1'b1;
-                    a_inwin <= in_window;
-                    a_seq <= upd_seq;
-                    a_delta <= upd_delta;
-                    a_stock <= upd_stock;
-                    a_side <= upd_side;
-                    a_tick <= upd_tick;
-                    a_idx <= rel[WB-1:0];
-                end else if (a_go) begin
-                    a_valid <= 1'b0;
+
+                // stage A to stage B
+                if (a_adv) begin
+                    b_valid <= a_valid;
+                    b_inwin <= a_inwin;
+                    b_neg <= a_neg;
+                    b_seq <= a_seq;
+                    b_delta <= a_delta;
+                    b_old <= a_old;
+                    b_newv <= a_newv;
+                    b_stock <= a_stock;
+                    b_side <= a_side;
+                    b_tick <= a_tick;
+                    b_idx <= a_idx;
+                end else if (b_go) begin
+                    b_valid <= 1'b0;
                 end
             end
 
@@ -282,6 +296,25 @@ module price_window #(
                 state <= ST_RUN;
             end
             endcase
+
+            // stage A: hold the level value while it waits and accept the next update
+            if (a_valid && !a_adv) begin
+                a_held <= a_old;
+                a_first <= 1'b0;
+            end
+            if (upd_valid && upd_ready) begin
+                a_valid <= 1'b1;
+                a_first <= 1'b1;
+                a_inwin <= in_window;
+                a_seq <= upd_seq;
+                a_delta <= upd_delta;
+                a_stock <= upd_stock;
+                a_side <= upd_side;
+                a_tick <= upd_tick;
+                a_idx <= rel[WB-1:0];
+            end else if (a_adv) begin
+                a_valid <= 1'b0;
+            end
 
             // record FIFO
             if (f_push) begin
