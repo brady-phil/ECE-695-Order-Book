@@ -44,10 +44,13 @@ float binomialAmerican(TOptionData opt, int isCall, int american, float pvDiv, i
   const float S = opt.S - pvDiv;
   const float dt = opt.T / (float)steps;
   const float vDt = opt.V * sqrtf(dt);
-  const float u = expf(vDt), d = expf(-vDt), u2 = u * u;
-  const float df = expf(-opt.R * dt);
-  const float pu = (expf(opt.R * dt) - d) / (u - d);
-  const float puByDf = pu * df, pdByDf = (1.0f - pu) * df;
+  const double ud = exp((double)opt.V * sqrt((double)opt.T / steps));
+  const double dd = 1.0 / ud;
+  const double dfd = exp(-(double)opt.R * ((double)opt.T / steps)); 
+  const double pud = (1.0 / dfd - dd) / (ud - dd);
+  const float u2 = (float)(ud * ud);
+  const float puByDf = (float)(pud * dfd);
+  const float pdByDf = (float)((1.0 - pud) * dfd); 
 
   for (int i = 0; i <= steps; i++)
     V[i] = payoff(S * expf(vDt * (float)(2 * i - steps)), opt.X, isCall);

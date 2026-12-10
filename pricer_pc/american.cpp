@@ -42,11 +42,13 @@ real binomialAmericanCPU(TOptionData opt, int isCall, int american, real pvDiv, 
   const real S = opt.S - pvDiv;
   const real dt = opt.T / (real)steps;
   const real vDt = opt.V * (real)sqrt(dt);
-  const real u = (real)exp(vDt);
-  const real d = (real)exp(-vDt);
-  const real pu = ((real)exp(opt.R * dt) - d) / (u - d);
-  const real puByDf = pu * (real)exp(-opt.R * dt);
-  const real pdByDf = ((real)1.0 - pu) * (real)exp(-opt.R * dt);
+  const double ud = exp((double)opt.V * sqrt((double)opt.T / steps));
+  const double dd = 1.0 / ud;
+  const double dfd = exp(-(double)opt.R * ((double)opt.T / steps));
+  const double pud = (1.0 / dfd - dd) / (ud - dd);
+  const real u2 = (real)(ud * ud);
+  const real puByDf = (real)(pud * dfd);
+  const realpdByDf = (real)((1.0 - pud) * dfd); 
 
   for (int i = 0; i <= steps; i++)
     V[i] = payoff(S * (real)exp(vDt * (real)(2 * i - steps)), opt.X, isCall);
@@ -60,7 +62,7 @@ real binomialAmericanCPU(TOptionData opt, int isCall, int american, real pvDiv, 
         hold = hold > ex ? hold : ex;
       }
       V[j] = hold;
-      s *= u * u;
+      s *= u2; 
     }
   }
   return V[0];
