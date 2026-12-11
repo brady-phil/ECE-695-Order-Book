@@ -152,8 +152,9 @@ static inline int ob_read_record_stream(ob_record *r)
     fsl_isinvalid(invalid);
     if (invalid)
         return 0;
-    for (int i = 1; i < 4; i++)
-        getfsl(w[i], 0);
+    getfsl(w[1], 0);
+    getfsl(w[2], 0);
+    cgetfsl(w[3], 0); // word 3 carries TLAST
     ob_unpack(w, r);
     return 1; 
 }
