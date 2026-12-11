@@ -1,0 +1,19 @@
+Software replay (mb_main.cpp, -O2) on the bitstream with order_book_top (WNS +0.037 ns)
+Image: data/itch_ivv_spy_snap.bin, IVV and SPY, 9:30 to 10:00 with the 9:30 snapshot
+  extract_itch.py -i itch_full_to_1030.bin -t IVV SPY --snapshot --start 09:30:00 --end 10:00:00
+JTAG image download: 61,064,816 bytes in 327 s
+
+=== ITCH order-book replay (MicroBlaze, software book) ===
+ITCH image: 61064816 bytes at 0x81800000
+status            : OK
+messages          : 1962207 (book 1962202)
+BBO changes       : 123602 (123602 stored in log)
+BBO hash (FNV64)  : 22d76f8c59d0400f
+peak live orders  : 1055 / 524288 slots
+price levels used : 646
+timer counts      : 4943306830
+timer Hz          : 100000000
+time per message  : 25192.60 ns
+=== done ===
+
+Board log vs record_golden_book.py on the same image: MATCH (123,602 changes)
