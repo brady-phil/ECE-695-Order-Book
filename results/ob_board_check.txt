@@ -1,0 +1,30 @@
+  ok   CTRL                   0x00000001
+send: add bid 100 @ 691.44
+send: add bid 50 @ 691.45
+send: delete the 691.45 order
+send: add, unmapped locate 2
+send: cancel 40 of 691.44
+  ok   OUT_STATUS             0x00000004
+  ok   record 0 word 0        0x11010E18
+  ok   record 0 word 1        0x00000000
+  ok   record 0 word 2        0x00000064
+  ok   record 0 word 3        0x00000000
+  ok   record 1 word 0        0x11010E19
+  ok   record 1 word 1        0x00000000
+  ok   record 1 word 2        0x00000032
+  ok   record 1 word 3        0x00000001
+  ok   record 2 word 0        0x11010E18
+  ok   record 2 word 1        0x00000000
+  ok   record 2 word 2        0x00000064
+  ok   record 2 word 3        0x00000002
+  ok   record 3 word 0        0x10010E18
+  ok   record 3 word 1        0x00000000
+  ok   record 3 word 2        0x0000003C
+  ok   record 3 word 3        0x00000004
+  ok   OUT_STATUS (empty)     0x00000000
+  ok   STATUS                 0x00000000
+  ok   CNT_MSGS               0x00000005
+  ok   CNT_UPDATES            0x00000004
+  ok   CNT_EVENTS             0x00000004
+  ok   CNT_HANDBACK           0x00000000
+PASS
