@@ -20,6 +20,9 @@ compile_commands.json
 !software/pricer/
 software/pricer/*
 !software/pricer/src
+!software/demo/
+software/demo/*
+!software/demo/src
 
 secrets.env
 *.dbn.zst
