@@ -34,3 +34,4 @@ pricer_pc/pricer_double
 *.bin
 .cache/
 software/orderbook/src/app.yaml
+software/demo/src/app.yaml
