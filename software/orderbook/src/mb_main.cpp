@@ -10,6 +10,10 @@
  * dump the log (run_replay.tcl dump_log) and convert it with
  * bbo_log_to_csv.py.
  *
+ * Built with -DPARSE_ONLY, it times only the parsing (parse_only() below) and
+ * skips the order book. The book's time per message is the full replay's time
+ * minus this one.
+ *
  * DDR3 map (mig_0: 0x8000_0000 - 0x87FF_FFFF, 128 MB):
  *   0x8000_0000  program, .bss (8 MB order hash table), heap, stack
  *                (lscript.ld asserts it ends below CTRL_ADDR)
@@ -103,6 +107,87 @@ struct board_sink {
   }
 };
 
+#ifdef PARSE_ONLY
+/* Stage timing: walks the image and parses every book message the same way
+ * replay_itch() does, but never touches the order book. */
+struct parse_result {
+  uint32_t total_msgs;
+  uint32_t book_msgs;
+  uint32_t fold;  // XOR of every parsed field, printed so the parsing can't be optimized out
+};
+
+template <class T>
+static inline uint32_t low32(T x)
+{
+  return uint32_t(uint64_t(x));
+}
+
+template <class Sink>
+static parse_result parse_only(unsigned char const *data, size_t len, Sink &sink)
+{
+  parse_result res = {0, 0, 0};
+  size_t off = 0;
+  while (off + 2 <= len) {
+    size_t const mlen = (size_t(data[off]) << 8) | data[off + 1];
+    if (mlen == 0 || off + 2 + mlen > len) break;
+    char const *p = (char const *)data + off + 2;
+    ++res.total_msgs;
+    off += 2 + mlen;
+
+    uint32_t f;
+    switch (itch_t(p[0])) {
+      case itch_t::ADD_ORDER:
+      case itch_t::ADD_ORDER_MPID: {
+        add_order_t const m = add_order_t::parse(p);
+        f = low32(m.oid) ^ low32(m.price) ^ low32(m.qty) ^ m.stock_locate ^ low32(m.buy) ^
+            low32(m.timestamp);
+        break;
+      }
+      case itch_t::EXECUTE_ORDER:
+      case itch_t::EXECUTE_ORDER_WITH_PRICE: {
+        execute_order_t const m = execute_order_t::parse(p);
+        f = low32(m.oid) ^ low32(m.qty) ^ low32(m.timestamp);
+        break;
+      }
+      case itch_t::REDUCE_ORDER: {
+        order_reduce_t const m = order_reduce_t::parse(p);
+        f = low32(m.oid) ^ low32(m.qty) ^ low32(m.timestamp);
+        break;
+      }
+      case itch_t::DELETE_ORDER: {
+        order_delete_t const m = order_delete_t::parse(p);
+        f = low32(m.oid) ^ low32(m.timestamp);
+        break;
+      }
+      case itch_t::REPLACE_ORDER: {
+        order_replace_t const m = order_replace_t::parse(p);
+        f = low32(m.oid) ^ low32(m.new_order_id) ^ low32(m.new_qty) ^ low32(m.new_price) ^
+            low32(m.timestamp);
+        break;
+      }
+      default:
+        continue;  // not a book message
+    }
+    res.fold ^= f;
+    ++res.book_msgs;
+    if ((res.book_msgs & (REPLAY_PROGRESS_INTERVAL - 1)) == 0)
+      sink.on_progress(res.book_msgs);
+  }
+  return res;
+}
+#endif
+
+// ns per message, with two decimals, in integer math. Divides by the message
+// count first so nothing overflows 64 bits.
+static void print_ns_per_msg(uint64_t elapsed, uint32_t msgs)
+{
+  if (msgs == 0) return;
+  uint64_t const counts_x100 = elapsed * 100u / msgs;
+  uint64_t const cns = counts_x100 * 1000000000ULL / TIMER_HZ;  // ns*100
+  printf("time per message : %lu.%02lu ns\r\n", (unsigned long)(cns / 100),
+         (unsigned long)(cns % 100));
+}
+
 static void print_u64(char const *label, uint64_t v)
 {
   char buf[21];
@@ -125,7 +210,11 @@ int main(void)
   Xil_DCacheInvalidate();
   Xil_DCacheEnable();
 
+#ifdef PARSE_ONLY
+  printf("\r\n=== ITCH parse only (MicroBlaze, no order book) ===\r\n");
+#else
   printf("\r\n=== ITCH order-book replay (MicroBlaze, software book) ===\r\n");
+#endif
 
   ctrl_block const *ctrl = (ctrl_block const *)CTRL_ADDR;
   if (ctrl->magic != CTRL_MAGIC || ctrl->length == 0 ||
@@ -148,6 +237,19 @@ int main(void)
                      (bbo_record *)(LOG_BASE + sizeof(log_header)), 0, 0, 0};
 
   sink.last_tick = timer_now32();
+#ifdef PARSE_ONLY
+  parse_result const pr =
+      parse_only((unsigned char const *)ITCH_BASE, ctrl->length, sink);
+  sink.accumulate_time();
+  printf("messages         : %lu (book %lu)\r\n", (unsigned long)pr.total_msgs,
+         (unsigned long)pr.book_msgs);
+  printf("field fold       : %08lx\r\n", (unsigned long)pr.fold);
+  print_u64("timer counts     : ", sink.elapsed);
+  print_u64("timer Hz         : ", TIMER_HZ);
+  print_ns_per_msg(sink.elapsed, pr.book_msgs);
+  printf("=== done ===\r\n");
+  return 0;
+#endif
   replay_result const r =
       replay_itch((unsigned char const *)ITCH_BASE, ctrl->length, sink);
   sink.accumulate_time();
@@ -180,15 +282,7 @@ int main(void)
 
   print_u64("timer counts     : ", sink.elapsed);
   print_u64("timer Hz         : ", TIMER_HZ);
-  if (r.book_msgs) {
-    // ns per book message, with two decimals, in integer math. Divide by the
-    // message count first so nothing overflows 64 bits.
-    uint64_t const counts_x100 = sink.elapsed * 100u / r.book_msgs;
-    uint64_t const cns =
-        counts_x100 * 1000000000ULL / TIMER_HZ;  // ns*100
-    printf("time per message : %lu.%02lu ns\r\n",
-           (unsigned long)(cns / 100), (unsigned long)(cns % 100));
-  }
+  print_ns_per_msg(sink.elapsed, r.book_msgs);
   printf("log              : 0x%08lx (%lu bytes incl. 32-byte header)\r\n",
          (unsigned long)LOG_BASE,
          (unsigned long)(sizeof(log_header) + sink.stored * sizeof(bbo_record)));
