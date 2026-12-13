@@ -1,0 +1,281 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2023 Advanced Micro Devices, Inc. All Rights Reserved.
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version     : Vivado v.2023.2 (lin64) Build 4029153 Fri Oct 13 20:13:54 MDT 2023
+| Date             : Sun Dec 13 18:42:39 2026
+| Host             : potr176lnx01.ecn.purdue.edu running 64-bit Oracle Linux Server release 8.10
+| Command          : report_power -hierarchical_depth 6 -file /home/ecegrid/a/695r06/ECE-695-Order-Book/hardware/soc/../../results/board_power.rpt
+| Design           : system_wrapper
+| Device           : xc7s50csga324-1
+| Design State     : routed
+| Grade            : commercial
+| Process          : typical
+| Characterization : Production
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Power Report
+
+Table of Contents
+-----------------
+1. Summary
+1.1 On-Chip Components
+1.2 Power Supply Summary
+1.3 Confidence Level
+2. Settings
+2.1 Environment
+2.2 Clock Constraints
+3. Detailed Reports
+3.1 By Hierarchy
+
+1. Summary
+----------
+
++--------------------------+--------------+
+| Total On-Chip Power (W)  | 1.269        |
+| Design Power Budget (W)  | Unspecified* |
+| Power Budget Margin (W)  | NA           |
+| Dynamic (W)              | 1.190        |
+| Device Static (W)        | 0.079        |
+| Effective TJA (C/W)      | 4.9          |
+| Max Ambient (C)          | 78.7         |
+| Junction Temperature (C) | 31.3         |
+| Confidence Level         | Low          |
+| Setting File             | ---          |
+| Simulation Activity File | ---          |
+| Design Nets Matched      | NA           |
++--------------------------+--------------+
+* Specify Design Power Budget using, set_operating_conditions -design_power_budget <value in Watts>
+
+
+1.1 On-Chip Components
+----------------------
+
++--------------------------+-----------+----------+-----------+-----------------+
+| On-Chip                  | Power (W) | Used     | Available | Utilization (%) |
++--------------------------+-----------+----------+-----------+-----------------+
+| Clocks                   |     0.128 |       27 |       --- |             --- |
+| Slice Logic              |     0.078 |    52788 |       --- |             --- |
+|   LUT as Logic           |     0.065 |    20007 |     32600 |           61.37 |
+|   LUT as Distributed RAM |     0.007 |     2000 |      9600 |           20.83 |
+|   Register               |     0.004 |    22246 |     65200 |           34.12 |
+|   CARRY4                 |     0.001 |      589 |      8150 |            7.23 |
+|   F7/F8 Muxes            |    <0.001 |      664 |     32600 |            2.04 |
+|   LUT as Shift Register  |    <0.001 |      661 |      9600 |            6.89 |
+|   Others                 |    <0.001 |     2513 |       --- |             --- |
+| Signals                  |     0.130 |    38321 |       --- |             --- |
+| Block RAM                |     0.143 |       59 |        75 |           78.67 |
+| MMCM                     |     0.196 |        2 |         5 |           40.00 |
+| PLL                      |     0.119 |        1 |         5 |           20.00 |
+| DSPs                     |     0.004 |       10 |       120 |            8.33 |
+| I/O                      |     0.272 |       50 |       210 |           23.81 |
+| PHASER                   |     0.117 |       14 |       --- |             --- |
+| XADC                     |     0.004 |        1 |       --- |             --- |
+| Static Power             |     0.079 |          |           |                 |
+| Total                    |     1.269 |          |           |                 |
++--------------------------+-----------+----------+-----------+-----------------+
+
+
+1.2 Power Supply Summary
+------------------------
+
++-----------+-------------+-----------+-------------+------------+-------------+-------------+------------+
+| Source    | Voltage (V) | Total (A) | Dynamic (A) | Static (A) | Powerup (A) | Budget (A)  | Margin (A) |
++-----------+-------------+-----------+-------------+------------+-------------+-------------+------------+
+| Vccint    |       1.000 |     0.529 |       0.515 |      0.014 |       NA    | Unspecified | NA         |
+| Vccaux    |       1.800 |     0.292 |       0.279 |      0.013 |       NA    | Unspecified | NA         |
+| Vcco33    |       3.300 |     0.001 |       0.000 |      0.001 |       NA    | Unspecified | NA         |
+| Vcco25    |       2.500 |     0.000 |       0.000 |      0.000 |       NA    | Unspecified | NA         |
+| Vcco18    |       1.800 |     0.000 |       0.000 |      0.000 |       NA    | Unspecified | NA         |
+| Vcco15    |       1.500 |     0.000 |       0.000 |      0.000 |       NA    | Unspecified | NA         |
+| Vcco135   |       1.350 |     0.118 |       0.117 |      0.001 |       NA    | Unspecified | NA         |
+| Vcco12    |       1.200 |     0.000 |       0.000 |      0.000 |       NA    | Unspecified | NA         |
+| Vccaux_io |       1.800 |     0.000 |       0.000 |      0.000 |       NA    | Unspecified | NA         |
+| Vccbram   |       1.000 |     0.013 |       0.011 |      0.002 |       NA    | Unspecified | NA         |
+| Vccadc    |       1.800 |     0.022 |       0.002 |      0.020 |       NA    | Unspecified | NA         |
++-----------+-------------+-----------+-------------+------------+-------------+-------------+------------+
+
+
+1.3 Confidence Level
+--------------------
+
++-----------------------------+------------+--------------------------------------------------------+------------------------------------------------------------------------------------------------------------+
+| User Input Data             | Confidence | Details                                                | Action                                                                                                     |
++-----------------------------+------------+--------------------------------------------------------+------------------------------------------------------------------------------------------------------------+
+| Design implementation state | High       | Design is routed                                       |                                                                                                            |
+| Clock nodes activity        | High       | User specified more than 95% of clocks                 |                                                                                                            |
+| I/O nodes activity          | Low        | More than 75% of inputs are missing user specification | Provide missing input activity with simulation results or by editing the "By Resource Type -> I/Os" view   |
+| Internal nodes activity     | Medium     | User specified less than 25% of internal nodes         | Provide missing internal nodes activity with simulation results or by editing the "By Resource Type" views |
+| Device models               | High       | Device models are Production                           |                                                                                                            |
+|                             |            |                                                        |                                                                                                            |
+| Overall confidence level    | Low        |                                                        |                                                                                                            |
++-----------------------------+------------+--------------------------------------------------------+------------------------------------------------------------------------------------------------------------+
+
+
+2. Settings
+-----------
+
+2.1 Environment
+---------------
+
++-----------------------+--------------------------+
+| Ambient Temp (C)      | 25.0                     |
+| ThetaJA (C/W)         | 4.9                      |
+| Airflow (LFM)         | 250                      |
+| Heat Sink             | medium (Medium Profile)  |
+| ThetaSA (C/W)         | 4.6                      |
+| Board Selection       | medium (10"x10")         |
+| # of Board Layers     | 12to15 (12 to 15 Layers) |
+| Board Temperature (C) | 25.0                     |
++-----------------------+--------------------------+
+
+
+2.2 Clock Constraints
+---------------------
+
++-----------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------+
+| Clock                                                                                                                                                     | Domain                                                                                                                                                                                                                      | Constraint (ns) |
++-----------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------+
+| CLK_100MHZ                                                                                                                                                | CLK_100MHZ                                                                                                                                                                                                                  |            10.0 |
+| clk_out1_system_clk_wiz_0_0                                                                                                                               | system_i/clk_wiz_0/inst/clk_out1_system_clk_wiz_0_0                                                                                                                                                                         |            10.0 |
+| clk_out2_system_clk_wiz_0_0                                                                                                                               | system_i/clk_wiz_0/inst/clk_out2_system_clk_wiz_0_0                                                                                                                                                                         |             5.0 |
+| clk_out3_system_clk_wiz_0_0                                                                                                                               | system_i/clk_wiz_0/inst/clk_out3_system_clk_wiz_0_0                                                                                                                                                                         |             3.0 |
+| clk_pll_i                                                                                                                                                 | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_ddr3_infrastructure/clk_pll_i                                                                                                                                         |             6.0 |
+| clkfbout_system_clk_wiz_0_0                                                                                                                               | system_i/clk_wiz_0/inst/clkfbout_system_clk_wiz_0_0                                                                                                                                                                         |            10.0 |
+| freq_refclk                                                                                                                                               | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_ddr3_infrastructure/freq_refclk                                                                                                                                       |             1.5 |
+| iserdes_clkdiv                                                                                                                                            | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_C.ddr_byte_lane_C/iserdes_clkdiv            |            12.0 |
+| iserdes_clkdiv_1                                                                                                                                          | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_D.ddr_byte_lane_D/iserdes_clkdiv            |            12.0 |
+| mem_refclk                                                                                                                                                | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_ddr3_infrastructure/mem_refclk                                                                                                                                        |             3.0 |
+| oserdes_clk                                                                                                                                               | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_A.ddr_byte_lane_A/oserdes_clk               |             3.0 |
+| oserdes_clk_1                                                                                                                                             | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_B.ddr_byte_lane_B/oserdes_clk               |             3.0 |
+| oserdes_clk_2                                                                                                                                             | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_C.ddr_byte_lane_C/oserdes_clk               |             3.0 |
+| oserdes_clk_3                                                                                                                                             | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_D.ddr_byte_lane_D/oserdes_clk               |             3.0 |
+| oserdes_clkdiv                                                                                                                                            | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_A.ddr_byte_lane_A/oserdes_clkdiv            |             6.0 |
+| oserdes_clkdiv_1                                                                                                                                          | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_B.ddr_byte_lane_B/oserdes_clkdiv            |             6.0 |
+| oserdes_clkdiv_2                                                                                                                                          | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_C.ddr_byte_lane_C/oserdes_clkdiv            |             6.0 |
+| oserdes_clkdiv_3                                                                                                                                          | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_D.ddr_byte_lane_D/oserdes_clkdiv            |             6.0 |
+| pll_clk3_out                                                                                                                                              | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_ddr3_infrastructure/pll_clk3_out                                                                                                                                      |             6.0 |
+| pll_clkfbout                                                                                                                                              | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_ddr3_infrastructure/pll_clkfbout                                                                                                                                      |             3.0 |
+| sync_pulse                                                                                                                                                | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_ddr3_infrastructure/sync_pulse                                                                                                                                        |            48.0 |
+| system_i/mdm_1/U0/Use_E2.BSCAN_I/Use_E2.BSCANE2_I/DRCK                                                                                                    | system_i/mdm_1/U0/Use_E2.BSCAN_I/DRCK                                                                                                                                                                                       |            33.3 |
+| system_i/mdm_1/U0/Use_E2.BSCAN_I/Use_E2.BSCANE2_I/UPDATE                                                                                                  | system_i/mdm_1/U0/Use_E2.BSCAN_I/Dbg_Update_0                                                                                                                                                                               |            33.3 |
+| u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_C.ddr_byte_lane_C/iserdes_clk | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_C.ddr_byte_lane_C/phaser_in_gen.phaser_in_0 |             3.0 |
+| u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_D.ddr_byte_lane_D/iserdes_clk | system_i/mig_7series_0/u_system_mig_7series_0_0_mig/u_memc_ui_top_axi/mem_intfc0/ddr_phy_top0/u_ddr_mc_phy_wrapper/u_ddr_mc_phy/ddr_phy_4lanes_0.u_ddr_phy_4lanes/ddr_byte_lane_D.ddr_byte_lane_D/phaser_in_gen.phaser_in_0 |             3.0 |
++-----------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------+
+
+
+3. Detailed Reports
+-------------------
+
+3.1 By Hierarchy
+----------------
+
++----------------------------------------+-----------+
+| Name                                   | Power (W) |
++----------------------------------------+-----------+
+| system_wrapper                         |     1.190 |
+|   system_i                             |     1.189 |
+|     axi_smc                            |     0.163 |
+|       inst                             |     0.163 |
+|         m00_exit_pipeline              |     0.007 |
+|           m00_exit                     |     0.007 |
+|         m00_nodes                      |     0.017 |
+|           m00_ar_node                  |     0.004 |
+|           m00_aw_node                  |     0.003 |
+|           m00_b_node                   |     0.002 |
+|           m00_r_node                   |     0.005 |
+|           m00_w_node                   |     0.004 |
+|         m01_exit_pipeline              |     0.001 |
+|           m01_exit                     |     0.001 |
+|         m01_nodes                      |     0.010 |
+|           m01_ar_node                  |     0.002 |
+|           m01_aw_node                  |     0.001 |
+|           m01_b_node                   |     0.002 |
+|           m01_r_node                   |     0.004 |
+|           m01_w_node                   |     0.002 |
+|         m02_exit_pipeline              |     0.002 |
+|           m02_exit                     |     0.002 |
+|         m02_nodes                      |     0.010 |
+|           m02_ar_node                  |     0.002 |
+|           m02_aw_node                  |     0.001 |
+|           m02_b_node                   |     0.002 |
+|           m02_r_node                   |     0.004 |
+|           m02_w_node                   |     0.002 |
+|         m03_exit_pipeline              |     0.002 |
+|           m03_exit                     |     0.002 |
+|         m03_nodes                      |     0.012 |
+|           m03_ar_node                  |     0.002 |
+|           m03_aw_node                  |     0.001 |
+|           m03_b_node                   |     0.002 |
+|           m03_r_node                   |     0.004 |
+|           m03_w_node                   |     0.003 |
+|         m04_exit_pipeline              |     0.003 |
+|           m04_exit                     |     0.003 |
+|         m04_nodes                      |     0.010 |
+|           m04_ar_node                  |     0.001 |
+|           m04_aw_node                  |     0.001 |
+|           m04_b_node                   |     0.002 |
+|           m04_r_node                   |     0.004 |
+|           m04_w_node                   |     0.002 |
+|         s00_entry_pipeline             |     0.014 |
+|           s00_mmu                      |     0.005 |
+|           s00_si_converter             |     0.007 |
+|           s00_transaction_regulator    |     0.002 |
+|         s00_nodes                      |     0.019 |
+|           s00_ar_node                  |     0.005 |
+|           s00_aw_node                  |     0.003 |
+|           s00_b_node                   |     0.003 |
+|           s00_r_node                   |     0.005 |
+|           s00_w_node                   |     0.003 |
+|         s01_entry_pipeline             |     0.008 |
+|           s01_mmu                      |     0.003 |
+|           s01_si_converter             |     0.004 |
+|           s01_transaction_regulator    |     0.001 |
+|         s01_nodes                      |     0.008 |
+|           s01_ar_node                  |     0.004 |
+|           s01_r_node                   |     0.005 |
+|         s02_entry_pipeline             |     0.008 |
+|           s02_mmu                      |     0.006 |
+|           s02_transaction_regulator    |     0.002 |
+|         s02_nodes                      |     0.018 |
+|           s02_ar_node                  |     0.004 |
+|           s02_aw_node                  |     0.004 |
+|           s02_b_node                   |     0.002 |
+|           s02_r_node                   |     0.005 |
+|           s02_w_node                   |     0.003 |
+|         switchboards                   |     0.013 |
+|           ar_switchboard               |     0.002 |
+|           r_switchboard                |     0.007 |
+|           w_switchboard                |     0.002 |
+|     axi_timer_0                        |     0.004 |
+|       U0                               |     0.004 |
+|         TC_CORE_I                      |     0.003 |
+|           COUNTER_0_I                  |     0.001 |
+|           GEN_SECOND_TIMER.COUNTER_1_I |     0.001 |
+|     clk_wiz_0                          |     0.108 |
+|       inst                             |     0.108 |
+|     microblaze_0                       |     0.113 |
+|       U0                               |     0.113 |
+|         MicroBlaze_Core_I              |     0.113 |
+|           Performance.Core             |     0.113 |
+|     microblaze_0_local_memory          |     0.002 |
+|       lmb_bram                         |     0.002 |
+|         U0                             |     0.002 |
+|           inst_blk_mem_gen             |     0.002 |
+|     mig_7series_0                      |     0.659 |
+|       u_system_mig_7series_0_0_mig     |     0.656 |
+|         temp_mon_enabled.u_tempmon     |     0.008 |
+|         u_ddr3_infrastructure          |     0.209 |
+|         u_memc_ui_top_axi              |     0.438 |
+|           mem_intfc0                   |     0.428 |
+|           u_axi_mc                     |     0.006 |
+|           u_ui_top                     |     0.004 |
+|     order_book_top_0                   |     0.138 |
+|       inst                             |     0.138 |
+|         u_accel                        |     0.026 |
+|           u_rec_fifo                   |     0.003 |
+|           u_window                     |     0.019 |
+|         u_front                        |     0.112 |
+|           u_parser                     |     0.003 |
+|           u_table                      |     0.109 |
++----------------------------------------+-----------+
+
+
