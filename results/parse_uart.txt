@@ -1,0 +1,35 @@
+
+## Demo: itch_ivv_spy_snap.bin
+
+| Mode | Book msgs | Changes | Hash | Check | ns/msg | Speedup over SW |
+|---|---|---|---|---|---|---|
+| SW | 1,962,202 | 123,602 | `6346721c554ad536` | MATCH | 24,202.9 | - |
+| LITE | 1,962,202 | 123,602 | `6346721c554ad536` | MATCH | 15,207.4 | 1.59x |
+| STREAM | 1,962,202 | 123,602 | `6346721c554ad536` | MATCH | 11,127.8 | 2.17x |
+
+SW, LITE and STREAM hashes agree.
+LITE records: 901,125 best price, 482,869 window hand-back, 70 order hand-back, 173 eviction
+STREAM records: 901,125 best price, 482,869 window hand-back, 70 order hand-back, 173 eviction
+LITE 09:30:49 burst: 793 msgs, 1,546.1 cycles/msg (budget 126,103), keeps up
+STREAM 09:30:49 burst: 793 msgs, 1,110.8 cycles/msg (budget 126,103), keeps up
+
+## Software profile: itch_ivv_spy_snap.bin
+
+| Stage | cycles/msg | ns/msg | Share |
+|---|---|---|---|
+| Parse | 309.2 | 3,092.3 | 12.2% |
+| Order lookup | 123.2 | 1,232.4 | 4.9% |
+| Price levels and best price | 2,092.2 | 20,922.0 | 82.9% |
+| Total | 2,524.7 | 25,246.6 | 100.0% |
+
+Checks: software book MATCH, order table MATCH
+
+| In hardware | Accelerated share | Amdahl bound |
+|---|---|---|
+| Price levels | 82.9% | 5.84x |
+| Order table + price levels | 87.8% | 8.16x |
+| All three stages | 100.0% | none from these stages |
+
+Measured LITE, all three in hardware: 1,520.7 cycles/msg left, 1.66x
+
+Measured STREAM, all three in hardware: 1,112.8 cycles/msg left, 2.27x
