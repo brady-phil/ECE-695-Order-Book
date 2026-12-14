@@ -554,6 +554,70 @@ static void print_run(const mode_run &run, const demo_expected *expected)
   print_bbo("        final  ", run.res.bid, run.res.ask);
 }
 
+// software stage profile
+static void profile_poll(void)
+{
+  clock_poll();
+}
+
+static void profile_progress(uint32_t, const demo_result &)
+{
+  clock_poll();
+}
+
+static void print_stage(const char *name, uint64_t cycles, uint32_t msgs, uint64_t total)
+{
+  uint64_t const per10 = msgs ? cycles * 10 / msgs : 0;
+  uint32_t const pct10 = total ? uint32_t(cycles * 1000 / total) : 0;
+  printf("PROFILE %-7s ", name);
+  print_u64(cycles);
+  printf(" cycles  ");
+  print_u64(per10 / 10);
+  printf(".%lu cyc/msg  %lu.%lu%%\r\n", (unsigned long)(per10 % 10), (unsigned long)(pct10 / 10), (unsigned long)(pct10 % 10));
+}
+
+// Times parsing alone, then parsing with the order table, then the whole software book.
+// Each stage's cost is the difference from the run before. The reset is timed on its own and left out.
+static void run_profile(const uint8_t *img, uint32_t len, const uint16_t locate[2], const demo_expected *expected)
+{
+  mode_run full;
+  memset(&full, 0, sizeof full);
+
+  printf("profiling (three passes)...\r\n");
+  clock_start();
+  profile_reset();
+  uint64_t const reset = clock_poll();
+
+  clock_start();
+  profile_result const parse = profile_parse(img, len, profile_poll);
+  uint64_t const t_parse = clock_poll();
+
+  clock_start();
+  profile_result const lookup = profile_lookup(img, len, profile_poll);
+  uint64_t const t_lookup = clock_poll();
+  profile_orders const lookup_orders = profile_order_table();
+
+  clock_start();
+  full.res = run_software(img, len, locate, profile_progress);
+  uint64_t const t_full = clock_poll() - reset;
+  full.valid = full.res.status == 0;
+  profile_orders const full_orders = profile_order_table();
+
+  uint32_t const msgs = full.res.book_msgs;
+  print_stage("parse", t_parse, msgs, t_full);
+  print_stage("lookup", t_lookup - t_parse, msgs, t_full);
+  print_stage("levels", t_full - t_lookup, msgs, t_full);
+  print_stage("total", t_full, msgs, t_full);
+
+  bool const same = parse.book_msgs == msgs && lookup.book_msgs == msgs && lookup_orders.live == full_orders.live &&
+                    lookup_orders.peak == full_orders.peak && lookup_orders.check == full_orders.check;
+  printf("        %lu msgs,  software book %s,  order table %s (%lu live, %lu peak)\r\n", (unsigned long)msgs,
+        verdict(full, expected), same ? "MATCH" : "MISMATCH", (unsigned long)full_orders.live, (unsigned long)full_orders.peak);
+  printf("        fields %08lx %08lx,  reset ", (unsigned long)parse.fold, (unsigned long)lookup.fold);
+  print_u64(reset);
+  printf(" cycles (not counted)\r\n");
+}
+
 static void print_speedup(const mode_run &sw, const mode_run &hw)
 {
   if (!sw.valid || !hw.valid || !hw.cycles)
@@ -637,7 +701,7 @@ int main(void)
   runs[1].name = "LITE";
   runs[2].name = "STREAM";
   for (;;) {
-    printf("\r\nmode selection: a all modes, s software, l AXI4-Lite, t AXI4-Stream, x Lite with one wrong price, q quit\r\n");
+    printf("\r\nmode selection: a all modes, s software, l AXI4-Lite, t AXI4-Stream, x Lite with one wrong price, p profile software, q quit\r\n");
     char const key = inbyte();
     if (key == 'q')
       break;
@@ -660,6 +724,8 @@ int main(void)
       run_hardware(false, true, img, len, locate, base, wrong);
       print_run(wrong, expected);
     }
+    if (key == 'p')
+      run_profile(img, len, locate, expected);
     if (key == 'a')
       compare_all(runs, expected);
   }

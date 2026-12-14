@@ -308,19 +308,13 @@ module order_table #(
                     next_state = SEND_REMOVE;
                 else if (send_addition)
                     next_state = SEND_ADD;
-                else if (send_handback)
-                    next_state = SEND_HB;
-                else if (found_and_replace)
-                    next_state = READ;
                 else
-                    next_state = IDLE;
+                    next_state = SEND_HB;
             end
             SEND_REMOVE: begin
                 if (upd_ready) begin 
                     if (send_addition)
                         next_state = SEND_ADD;
-                    else if (send_handback)
-                        next_state = SEND_HB;
                     else if (found_and_replace)
                         next_state = READ;
                     else
@@ -331,20 +325,11 @@ module order_table #(
                 if (upd_ready) begin
                     if (send_handback) 
                         next_state = SEND_HB;
-                    else if (found_and_replace)
-                        next_state = READ;
                     else
                         next_state = IDLE;
                 end
             end
-            SEND_HB: begin 
-                if (hb_ready) begin
-                    if (found_and_replace)
-                        next_state = READ;
-                    else
-                        next_state = IDLE;
-                end
-            end
+            SEND_HB: if (hb_ready) next_state = IDLE;
         default: next_state = IDLE;
         endcase
     end
