@@ -4,6 +4,10 @@
 # app once from Vitis, or pass it as the third argument):
 #   xsct run_replay.tcl load <orderbook.elf> <itch.bin> [design.bit]
 #
+# Run another program on the image already in DDR3 (no 5-minute image download;
+# the demo and mb_main.cpp use the same addresses):
+#   xsct run_replay.tcl run <app.elf>
+#
 # After the UART prints "=== done ===", dump the best-price log:
 #   xsct run_replay.tcl dump <bbo_log.bin>
 #   python3 bbo_log_to_csv.py bbo_log.bin board_best_prices.csv
@@ -19,6 +23,7 @@ set LOG_MAGIC  0x314F4242
 
 proc usage {} {
     puts "usage: xsct run_replay.tcl load <app.elf> <itch.bin> \[design.bit\]"
+    puts "       xsct run_replay.tcl run <app.elf>"
     puts "       xsct run_replay.tcl dump <out_log.bin>"
     exit 1
 }
@@ -58,6 +63,21 @@ if {$cmd eq "load"} {
     # Control block last, so a partially loaded image is never marked valid.
     mwr $CTRL_ADDR $CTRL_MAGIC
     mwr [expr {$CTRL_ADDR + 4}] $size
+    puts "Starting. Watch the UART for results."
+    con
+} elseif {$cmd eq "run"} {
+    set elf [lindex $argv 1]
+    select_microblaze
+    rst -processor
+    after 500
+    set ctrl [mrd -value $CTRL_ADDR 2]
+    if {[lindex $ctrl 0] != $CTRL_MAGIC} {
+        puts "ERROR: no image in DDR3 (control block magic [format 0x%08X [lindex $ctrl 0]]). Use load."
+        exit 1
+    }
+    puts "Image already in DDR3: [lindex $ctrl 1] bytes"
+    puts "Downloading $elf"
+    dow $elf
     puts "Starting. Watch the UART for results."
     con
 } elseif {$cmd eq "dump"} {
