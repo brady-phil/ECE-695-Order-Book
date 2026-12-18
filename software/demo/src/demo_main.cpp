@@ -24,6 +24,11 @@
 #include "xstatus.h"
 #include "xtmrctr.h"
 
+// 1 leaves the data cache off, to see how much each profile stage (key p) depends on memory.
+// Only for a separate build: define DCACHE_OFF=1 in UserConfig.cmake. The demo uses 0.
+#ifndef DCACHE_OFF
+#define DCACHE_OFF 0
+#endif
 
 #ifndef DEMO_MEM
 #define DEMO_MEM(addr) ((void *)(uintptr_t)(addr))
@@ -660,9 +665,19 @@ int main(void)
   Xil_ICacheInvalidate();
   Xil_ICacheEnable();
   Xil_DCacheInvalidate();
+#if DCACHE_OFF
+  Xil_DCacheDisable();
+#else
   Xil_DCacheEnable();
+#endif
 
   printf("\r\n - Order-book demo: software book, AXI4-Lite, and AXI4-Stream - \r\n");
+#if DCACHE_OFF
+  // read back from the processor's status register: bit 7 is the data cache, bit 5 the instruction cache
+  uint32_t const msr = mfmsr();
+  printf("CACHE TEST BUILD: data cache %s, instruction cache %s. Use key p only.\r\n", (msr & 0x80) ? "ON" : "OFF",
+        (msr & 0x20) ? "ON" : "OFF");
+#endif
   const ctrl_block *ctrl = (const ctrl_block *)DEMO_MEM(CTRL_ADDR);
   if (ctrl->magic != CTRL_MAGIC || ctrl->length == 0 || ctrl->length > ITCH_MAX_BYTES) {
     printf("No ITCH image. Load one with run_replay.tcl.\r\n");

@@ -1,0 +1,16 @@
+
+ - Order-book demo: software book, AXI4-Lite, and AXI4-Stream - 
+CACHE TEST BUILD: data cache OFF, instruction cache ON. Use key p only.
+image 61064816 bytes (itch_ivv_spy_snap.bin), IVV locate 5784 base tick 68847, SPY locate 10138 base tick 68484
+
+mode selection: a all modes, s software, l AXI4-Lite, t AXI4-Stream, x Lite with one wrong price, p profile software, q quit
+profiling (three passes)...
+PROFILE parse   2967573585 cycles  1512.3 cyc/msg  6.9%
+PROFILE lookup  724316375 cycles  369.1 cyc/msg  1.6%
+PROFILE levels  39288697914 cycles  20022.7 cyc/msg  91.4%
+PROFILE total   42980587874 cycles  21904.2 cyc/msg  100.0%
+        1962202 msgs,  software book MATCH,  order table MATCH (1019 live, 1055 peak)
+        fields 510ea113 510e818d,  reset 81106311 cycles (not counted)
+
+mode selection: a all modes, s software, l AXI4-Lite, t AXI4-Stream, x Lite with one wrong price, p profile software, q quit
+ - done - 
